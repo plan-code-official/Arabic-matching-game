@@ -1,6 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Lateef:wght@400;500;600;700;800&display=swap');
-
 /* ═══════════════════════════════════════════════
    ROOT TOKENS
 ═══════════════════════════════════════════════ */
@@ -553,9 +550,15 @@ body {
    BACKGROUND
 ═══════════════════════════════════════════════ */
 .bg-sky-gradient {
-  background: url('/src/assets/cardsBG.png') center/cover no-repeat;
+  background: var(--cards-bg-url) center/cover no-repeat;
   position: relative;
   overflow: hidden;
+}
+
+.game-layout,
+.game-layout *,
+.answer-feedback-card {
+  font-family: 'Scheherazade New', serif !important;
 }
 
 
@@ -1309,7 +1312,7 @@ body {
 
 /* Front face */
 .memory-card-front {
-  background: url('/src/assets/card2.png') center/cover no-repeat;
+  background: var(--card2-bg-url) center/cover no-repeat;
   border-radius: 16px;
   transform: rotateY(180deg);
   padding: 6px;
@@ -1326,7 +1329,7 @@ body {
 
 /* Back face */
 .memory-card-back {
-  background: url('/src/assets/card1.png') center/cover no-repeat;
+  background: var(--card1-bg-url) center/cover no-repeat;
   border-radius: 16px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
   transform: rotateY(0deg);

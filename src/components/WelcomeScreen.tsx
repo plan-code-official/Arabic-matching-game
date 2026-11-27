@@ -2,6 +2,7 @@
 import { GameAPI } from '../utils/api';
 import type { ApiQuestion } from '../utils/api';
 import GameWelcomeScreen from './GameWelcomeScreen/GameWelcomeScreen';
+import ErrorScreen from './ErrorScreen/ErrorScreen';
 
 import QuestionCoin from '../assets/QuestionCoin.png';
 import QuestionNumberBg from '../assets/QuestionNumber.png';
@@ -52,6 +53,23 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
 
   const totalQuestions = questions.length;
   const isReady = totalQuestions > 0 && !!sessionId && !error;
+
+  const handleExitSite = () => {
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      window.location.href = '/';
+    }
+  };
+
+  if (error || (!isLoading && totalQuestions === 0)) {
+    return (
+      <ErrorScreen
+        onExit={handleExitSite}
+        description={error || 'لا توجد أسئلة متاحة في هذا الدرس.'}
+      />
+    );
+  }
 
   return (
     <GameWelcomeScreen

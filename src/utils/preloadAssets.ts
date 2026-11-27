@@ -15,29 +15,37 @@ export const preloadCelebrationAndResultsAssets = (): void => {
   if (isPreloaded || typeof window === 'undefined') return;
   isPreloaded = true;
 
-  const imageAssets = [
-    celebrationRobots,
-    panelArt,
-    celebrationTitle,
-    exitButtonImage,
-    retryButtonImage,
-  ];
+  const runPreload = () => {
+    const imageAssets = [
+      celebrationRobots,
+      panelArt,
+      celebrationTitle,
+      exitButtonImage,
+      retryButtonImage,
+    ];
 
-  imageAssets.forEach((src) => {
-    if (src) {
-      const img = new Image();
-      img.src = src;
-    }
-  });
+    imageAssets.forEach((src) => {
+      if (src) {
+        const img = new Image();
+        img.src = src;
+      }
+    });
 
-  if (fireworksSoundUrl) {
-    try {
-      const audio = new Audio();
-      audio.preload = 'auto';
-      audio.src = fireworksSoundUrl;
-      audio.load();
-    } catch (_) {
-      // Audio preloading is optional and non-blocking
+    if (fireworksSoundUrl) {
+      try {
+        const audio = new Audio();
+        audio.preload = 'auto';
+        audio.src = fireworksSoundUrl;
+        audio.load();
+      } catch (_) {
+        // Audio preloading is optional and non-blocking
+      }
     }
+  };
+
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(runPreload, { timeout: 2000 });
+  } else {
+    setTimeout(runPreload, 1000);
   }
 };
