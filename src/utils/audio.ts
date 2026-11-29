@@ -1,11 +1,127 @@
 import cardsFlipSound from '../assets/cards.mp3';
 
+type CardAudioListener = (playingCardKey: string | null) => void;
+
 class AudioEngine {
   private ctx: AudioContext | null = null;
   private isMuted: boolean = false;
   private cardFlipAudio: HTMLAudioElement | null = null;
+  private activeCardAudio: HTMLAudioElement | null = null;
+  private activeCardAudioKey: string | null = null;
+  private activeCardAudioResolve: (() => void) | null = null;
+  private cardAudioCache = new Map<string, HTMLAudioElement>();
+  private cardAudioListeners = new Set<CardAudioListener>();
 
   constructor() {}
+
+  private notifyCardAudioListeners() {
+    this.cardAudioListeners.forEach((listener) => {
+      try {
+        listener(this.activeCardAudioKey);
+      } catch (err) {
+        console.warn('Card audio listener failed', err);
+      }
+    });
+  }
+
+  subscribeCardAudio(listener: CardAudioListener): () => void {
+    this.cardAudioListeners.add(listener);
+    listener(this.activeCardAudioKey);
+    return () => {
+      this.cardAudioListeners.delete(listener);
+    };
+  }
+
+  preloadCardAudio(urls: Array<string | null | undefined>) {
+    urls.forEach((rawUrl) => {
+      const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+      if (!url || this.cardAudioCache.has(url)) return;
+      try {
+        const el = new Audio();
+        el.preload = 'auto';
+        el.src = url;
+        el.load();
+        this.cardAudioCache.set(url, el);
+      } catch (err) {
+        console.warn('Card audio preload failed', err);
+      }
+    });
+  }
+
+  stopCardAudio() {
+    if (this.activeCardAudio) {
+      try {
+        this.activeCardAudio.onended = null;
+        this.activeCardAudio.onerror = null;
+        this.activeCardAudio.pause();
+        this.activeCardAudio.currentTime = 0;
+      } catch {
+        // Ignore stop errors
+      }
+      this.activeCardAudio = null;
+    }
+    if (this.activeCardAudioResolve) {
+      const resolvePrev = this.activeCardAudioResolve;
+      this.activeCardAudioResolve = null;
+      resolvePrev();
+    }
+    if (this.activeCardAudioKey !== null) {
+      this.activeCardAudioKey = null;
+      this.notifyCardAudioListeners();
+    }
+  }
+
+  playCardAudio(rawUrl?: string | null, cardKey?: string): Promise<void> {
+    const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    if (!url || this.isMuted) return Promise.resolve();
+
+    this.stopCardAudio();
+
+    return new Promise((resolve) => {
+      try {
+        let el = this.cardAudioCache.get(url);
+        if (!el) {
+          el = new Audio(url);
+          el.preload = 'auto';
+          this.cardAudioCache.set(url, el);
+        }
+
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          if (this.activeCardAudio === el) {
+            this.activeCardAudio = null;
+            this.activeCardAudioKey = null;
+            this.activeCardAudioResolve = null;
+            this.notifyCardAudioListeners();
+          }
+          resolve();
+        };
+
+        this.activeCardAudio = el;
+        this.activeCardAudioKey = cardKey || url;
+        this.activeCardAudioResolve = finish;
+        this.notifyCardAudioListeners();
+
+        el.currentTime = 0;
+        el.onended = finish;
+        el.onerror = finish;
+
+        const playPromise = el.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch((error) => {
+            console.warn('Card audio playback failed:', error);
+            finish();
+          });
+        }
+      } catch (error) {
+        console.warn('Card audio playback error:', error);
+        this.stopCardAudio();
+        resolve();
+      }
+    });
+  }
 
   private initContext() {
     if (!this.ctx) {

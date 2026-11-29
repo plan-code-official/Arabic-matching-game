@@ -150,6 +150,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   // Cleanup on unmount
   useEffect(() => {
     return () => {
+      audio.stopCardAudio();
       if (mpServiceRef.current) mpServiceRef.current.leave();
     };
   }, []);
@@ -217,7 +218,9 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     mode: MatchMode,
     questions: ApiQuestion[]
   ) => {
+    audio.stopCardAudio();
     const newDeck = generateDeckFromApi(questions, diff, mode);
+    audio.preloadCardAudio(newDeck.map((c) => c.audioUrl));
     setDeck(newDeck);
     deckRef.current = newDeck;
     setPlayer1Score(0);
@@ -302,6 +305,13 @@ export const GameScreen: React.FC<GameScreenProps> = ({
     setDeck([...currentDeck]);
     deckRef.current = [...currentDeck];
     audio.playCardFlip();
+
+    // Auto-play card audio whenever a human player flips a card that has an audioUrl
+    const isHumanFlip = activeTurnRef.current === 'player1' || opponentTypeRef.current === 'local';
+    const flippedCard = currentDeck[clickedIdx];
+    const cardAudioPromise = isHumanFlip && flippedCard.audioUrl
+      ? audio.playCardAudio(flippedCard.audioUrl, flippedCard.uniqueId)
+      : null;
 
     // AI observes the card
     if (opponentTypeRef.current === 'ai' && aiEngineRef.current) {
@@ -392,6 +402,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
       };
 
       const handleMismatch = () => {
+        audio.stopCardAudio();
         const resetDeck = [...deckRef.current];
         resetDeck[firstIdx] = { ...resetDeck[firstIdx], isFlipped: false };
         resetDeck[secondIdx] = { ...resetDeck[secondIdx], isFlipped: false };
@@ -425,7 +436,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
         setIsWaitingForFlipBack(true);
         isWaitingForFlipBackRef.current = true;
 
-        setTimeout(() => {
+        const showResultFeedback = () => {
           setFeedbackModal(isMatch ? 'right' : 'wrong');
           if (isMatch) audio.playSuccess();
           else audio.playFailure();
@@ -440,7 +451,19 @@ export const GameScreen: React.FC<GameScreenProps> = ({
               isWaitingForFlipBackRef.current = false;
             }, 500); // Delay after modal is removed
           }, 1000); // Modal duration
-        }, 500); // Delay before modal shows
+        };
+
+        if (cardAudioPromise) {
+          // Let the 2nd card's audio play before showing feedback (min 500ms, max 2500ms cap)
+          const minDelay = new Promise<void>((resolve) => setTimeout(resolve, 500));
+          const maxWait = new Promise<void>((resolve) => setTimeout(resolve, 2500));
+          Promise.all([
+            minDelay,
+            Promise.race([cardAudioPromise, maxWait]),
+          ]).then(showResultFeedback);
+        } else {
+          setTimeout(showResultFeedback, 500); // Delay before modal shows
+        }
 
       } else {
         if (isMatch) {

@@ -24,12 +24,49 @@ export interface Card {
   uniqueId: string; // Unique identifier for DOM rendering
   pairId: string;  // Shared between matching cards (e.g. 'apple' or question id)
   type: 'image' | 'word';
-  itemId: string;  // SVG case key or English word
-  content: string; // Arabic word text or English depending on language setting
+  itemId: string;  // SVG case key or Question text
+  content: string; // Answer/option text (also submitted as selectedAnswer)
+  displayText?: string; // Optional card-specific visible label (e.g. when a question card has text instead of an image)
   isFlipped: boolean;
   isMatched: boolean;
   customImage?: string; // URL for API driven images
   audioUrl?: string | null;
+}
+
+const BUILTIN_ILLUSTRATION_IDS = new Set(CARD_ITEMS.map((item) => item.id));
+
+function extractFirstOption(options: unknown): {
+  text?: string | null;
+  imageUrl?: string | null;
+  audioUrl?: string | null;
+} | undefined {
+  let normalized = options;
+  if (typeof normalized === 'string') {
+    try {
+      normalized = JSON.parse(normalized);
+    } catch {
+      return undefined;
+    }
+  }
+  if (Array.isArray(normalized)) {
+    const first = normalized[0];
+    if (typeof first === 'string') return { text: first };
+    return first && typeof first === 'object' ? first : undefined;
+  }
+  if (normalized && typeof normalized === 'object') {
+    return normalized as { text?: string | null; imageUrl?: string | null; audioUrl?: string | null };
+  }
+  return undefined;
+}
+
+function normalizeText(value?: string | null): string {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  return trimmed === '.' ? '' : trimmed;
+}
+
+function normalizeMediaUrl(value?: string | null): string | null {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  return trimmed ? trimmed : null;
 }
 
 export interface DifficultyConfig {
@@ -160,57 +197,71 @@ export function generateDeckFromApi(
   
   selectedItems.forEach(item => {
     const qId = item.id.toString();
-    const qText = item.question;
-    const optionText = item.options?.[0]?.text || item.correctAnswer || qText;
-    const qImage = item.imageUrl || item.options?.[0]?.imageUrl || undefined;
-    const qAudio = item.audioUrl || item.options?.[0]?.audioUrl || null;
+    const firstOption = extractFirstOption(item.options);
+    const qText = normalizeText(item.question);
+    const qImage = normalizeMediaUrl(item.imageUrl) || undefined;
+    const qAudio = normalizeMediaUrl(item.audioUrl);
+
+    const optionText = normalizeText(firstOption?.text) || normalizeText(item.correctAnswer) || qText;
+    const optionImage = normalizeMediaUrl(firstOption?.imageUrl) || undefined;
+    const optionAudio = normalizeMediaUrl(firstOption?.audioUrl);
 
     if (matchMode === 'image-word') {
-      // 1 Image Card
+      // Card 1: Question card (uses question's image/text and question's audioUrl)
+      const card1IsImage = Boolean(qImage) || BUILTIN_ILLUSTRATION_IDS.has(qText);
       deck.push({
         uniqueId: `${qId}-img`,
         pairId: qId,
-        type: 'image',
+        type: card1IsImage ? 'image' : 'word',
         itemId: qText,
         content: optionText,
+        displayText: qText,
         isFlipped: false,
         isMatched: false,
-        customImage: qImage
-        ,audioUrl: qAudio
+        customImage: qImage,
+        audioUrl: qAudio
       });
-      // 1 Word Card
+
+      // Card 2: Option card (uses option's text/image and option's audioUrl — never uses question hint)
+      const card2IsImageOnly = Boolean(optionImage) && !normalizeText(firstOption?.text);
       deck.push({
         uniqueId: `${qId}-word`,
         pairId: qId,
-        type: 'word',
-        itemId: qText,
+        type: card2IsImageOnly ? 'image' : 'word',
+        itemId: optionText,
         content: optionText,
+        displayText: optionText,
         isFlipped: false,
         isMatched: false,
-        audioUrl: qAudio
+        customImage: optionImage,
+        audioUrl: optionAudio
       });
     } else {
       // image-image
+      const sharedImage = qImage || optionImage;
       deck.push({
         uniqueId: `${qId}-img1`,
         pairId: qId,
         type: 'image',
         itemId: qText,
         content: optionText,
+        displayText: qText,
         isFlipped: false,
         isMatched: false,
-        customImage: qImage,
+        customImage: sharedImage,
         audioUrl: qAudio
       });
       deck.push({
         uniqueId: `${qId}-img2`,
         pairId: qId,
         type: 'image',
-        itemId: qText,
+        itemId: optionText,
         content: optionText,
+        displayText: optionText,
         isFlipped: false,
         isMatched: false,
-        customImage: qImage
+        customImage: optionImage || sharedImage,
+        audioUrl: optionAudio || qAudio
       });
     }
   });

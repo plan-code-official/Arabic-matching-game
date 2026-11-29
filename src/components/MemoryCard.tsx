@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ItemIllustration } from './ItemIllustrations';
 import type { Card } from '../data/cardData';
+import { audio } from '../utils/audio';
 
 interface MemoryCardProps {
   card: Card;
@@ -15,24 +16,27 @@ export const MemoryCard: React.FC<MemoryCardProps> = ({
   disabled,
   isAIPreview = false,
 }) => {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   // Show front when: explicitly flipped by player/AI, matched, or during preview phase
   const showFront = card.isFlipped || card.isMatched || isAIPreview;
 
+  useEffect(() => {
+    if (!card.audioUrl) {
+      setIsPlayingAudio(false);
+      return;
+    }
+    return audio.subscribeCardAudio((playingCardKey) => {
+      setIsPlayingAudio(Boolean(playingCardKey && playingCardKey === card.uniqueId));
+    });
+  }, [card.audioUrl, card.uniqueId]);
+
   const playCardAudio = () => {
     if (!card.audioUrl) return;
-    if (!audioRef.current) audioRef.current = new Audio(card.audioUrl);
-    audioRef.current.currentTime = 0;
-    audioRef.current.onended = () => setIsPlayingAudio(false);
-    audioRef.current.play().then(() => setIsPlayingAudio(true)).catch((error) => {
-      console.error('تعذر تشغيل صوت السؤال:', error);
-      setIsPlayingAudio(false);
-    });
+    void audio.playCardAudio(card.audioUrl, card.uniqueId);
   };
 
   const handleClick = () => {
-    if (card.isFlipped && card.type === 'word' && card.audioUrl) {
+    if ((card.isFlipped || card.isMatched) && card.audioUrl) {
       playCardAudio();
       return;
     }
@@ -41,12 +45,14 @@ export const MemoryCard: React.FC<MemoryCardProps> = ({
     }
   };
 
+  const visibleLabel = card.displayText !== undefined ? card.displayText : card.content;
+
   return (
     <div
       className={`memory-card-slot ${disabled || card.isMatched ? 'disabled-card' : ''}`}
       onClick={handleClick}
       role="button"
-      aria-label={showFront ? card.content : 'كرت مغلق - اضغط للكشف'}
+      aria-label={showFront ? (visibleLabel || card.content || 'كرت') : 'كرت مغلق - اضغط للكشف'}
       tabIndex={disabled ? -1 : 0}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleClick(); }}
     >
@@ -64,18 +70,45 @@ export const MemoryCard: React.FC<MemoryCardProps> = ({
           {card.type === 'image' ? (
             <div className="card-image-content">
               {card.customImage ? (
-                <img src={card.customImage} alt={card.itemId} className="w-full h-full object-contain p-2 drop-shadow-md" />
+                <img src={card.customImage} alt={visibleLabel || card.itemId} className="w-full h-full object-contain p-2 drop-shadow-md" />
               ) : (
                 <ItemIllustration id={card.itemId} className="" />
+              )}
+              {card.audioUrl && (
+                <button
+                  type="button"
+                  className={`card-audio-button card-audio-button--overlay ${isPlayingAudio ? 'is-playing' : ''}`}
+                  aria-label="تشغيل صوت البطاقة"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    playCardAudio();
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 3V7l-4 3H4Z" /><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11" /></svg>
+                </button>
               )}
             </div>
           ) : (
             <div className="card-word-content">
-              <span className="card-word-label">{card.content}</span>
-              <span className="card-word-hint">{card.itemId}</span>
-              {card.audioUrl && <button type="button" className={`card-audio-button ${isPlayingAudio ? 'is-playing' : ''}`} aria-label="تشغيل صوت السؤال" onClick={(event) => { event.preventDefault(); event.stopPropagation(); playCardAudio(); }}>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 3V7l-4 3H4Z" /><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11" /></svg>
-              </button>}
+              {card.customImage && (
+                <img src={card.customImage} alt={visibleLabel || card.content} className="card-word-thumb" />
+              )}
+              {visibleLabel && <span className="card-word-label">{visibleLabel}</span>}
+              {card.audioUrl && (
+                <button
+                  type="button"
+                  className={`card-audio-button ${!visibleLabel && !card.customImage ? 'card-audio-button--solo' : ''} ${isPlayingAudio ? 'is-playing' : ''}`}
+                  aria-label="تشغيل صوت البطاقة"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    playCardAudio();
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 3V7l-4 3H4Z" /><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11" /></svg>
+                </button>
+              )}
             </div>
           )}
 

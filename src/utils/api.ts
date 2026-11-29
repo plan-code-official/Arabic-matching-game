@@ -349,7 +349,7 @@ export interface ApiQuestion {
   question: string;
   options: {
     text: string;
-    imageUrl?: string;
+    imageUrl?: string | null;
     audioUrl?: string | null;
   }[];
   correctAnswer: string;
