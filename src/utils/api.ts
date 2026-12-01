@@ -1,6 +1,7 @@
-const STUDENT_API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://api.medinaty.com/api/v1';
-const USER_API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://api.medinaty.com/api/v1';
-const API_BASE = `${import.meta.env.VITE_API_BASE_URL || 'https://api.medinaty.com'}/api/v1`;
+const RAW_API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://api.medinaty.com/api/v1').trim().replace(/\/+$/, '');
+const API_BASE = RAW_API_BASE.endsWith('/api/v1') ? RAW_API_BASE : `${RAW_API_BASE}/api/v1`;
+const STUDENT_API_BASE = API_BASE;
+const USER_API_BASE = API_BASE;
 
 export type AuthType = 'student' | 'user' | null;
 
