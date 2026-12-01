@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import ReactDOM from 'react-dom';
 
 import { ScoreHUD } from './ScoreHUD';
 import { EmojiModal } from './EmojiModal';
@@ -70,6 +71,22 @@ export const GameScreen: React.FC<GameScreenProps> = ({
   const [showResults, setShowResults] = useState(false);
   const [isAIThinking, setIsAIThinking] = useState(false);
   const [feedbackModal, setFeedbackModal] = useState<'right' | 'wrong' | null>(null);
+  const [enlargedImage, setEnlargedImage] = useState<{ src: string; alt: string } | null>(null);
+
+  useEffect(() => {
+    if (!enlargedImage) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEnlargedImage(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [enlargedImage]);
+
+  const handleOpenImageModal = useCallback((src: string, alt: string) => {
+    setEnlargedImage({ src, alt });
+  }, []);
 
   // Emoji State
   const [p1Emoji, setP1Emoji] = useState('');
@@ -696,6 +713,7 @@ export const GameScreen: React.FC<GameScreenProps> = ({
                   key={card.uniqueId}
                   card={card}
                   onClick={() => handleCardClick(idx)}
+                  onOpenImageModal={handleOpenImageModal}
                   disabled={!playerCanClick}
                   isAIPreview={isPreviewActive}
                 />
@@ -752,6 +770,38 @@ export const GameScreen: React.FC<GameScreenProps> = ({
           onRetry={handleRetry}
           onBack={handleExitSite}
         />
+      )}
+
+      {/* ─ 7. Enlarged Card Image Lightbox Modal ─ */}
+      {enlargedImage && ReactDOM.createPortal(
+        <div
+          className="card-image-modal-overlay"
+          onClick={() => setEnlargedImage(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="عرض الصورة مكبرة"
+        >
+          <div
+            className="card-image-modal-content"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="card-image-modal-close"
+              onClick={() => setEnlargedImage(null)}
+              aria-label="إغلاق"
+              title="إغلاق"
+            >
+              ✕
+            </button>
+            <img
+              src={enlargedImage.src}
+              alt={enlargedImage.alt}
+              className="card-image-modal-img"
+            />
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

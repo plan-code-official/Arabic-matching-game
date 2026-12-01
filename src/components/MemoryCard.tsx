@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { ItemIllustration } from './ItemIllustrations';
+import { CARD_ITEMS } from '../data/cardData';
 import type { Card } from '../data/cardData';
 import { audio } from '../utils/audio';
+
+const BUILTIN_IDS = new Set(CARD_ITEMS.map((item) => item.id));
 
 interface MemoryCardProps {
   card: Card;
   onClick: () => void;
+  onOpenImageModal?: (src: string, alt: string) => void;
   disabled: boolean;
   isAIPreview?: boolean;
 }
@@ -13,6 +17,7 @@ interface MemoryCardProps {
 export const MemoryCard: React.FC<MemoryCardProps> = ({
   card,
   onClick,
+  onOpenImageModal,
   disabled,
   isAIPreview = false,
 }) => {
@@ -45,7 +50,46 @@ export const MemoryCard: React.FC<MemoryCardProps> = ({
     }
   };
 
-  const visibleLabel = card.displayText !== undefined ? card.displayText : card.content;
+  const visibleLabel =
+    card.displayText !== undefined
+      ? card.displayText
+      : card.type === 'word'
+      ? card.content
+      : '';
+
+  const hasCustomImage = Boolean(card.customImage);
+  const hasBuiltinIllustration = !hasCustomImage && card.type === 'image' && BUILTIN_IDS.has(card.itemId);
+  const hasImage = hasCustomImage || hasBuiltinIllustration;
+  const hasText = Boolean(visibleLabel);
+  const hasAudio = Boolean(card.audioUrl);
+
+  const textLen = visibleLabel.length;
+  const textLengthClass =
+    textLen > 20
+      ? 'card-word-label--long'
+      : textLen > 10
+      ? 'card-word-label--medium'
+      : '';
+
+  const contentLayoutClasses = [
+    'card-unified-content',
+    hasImage ? 'card-unified-content--has-image' : '',
+    hasText ? 'card-unified-content--has-text' : '',
+    hasAudio ? 'card-unified-content--has-audio' : '',
+    hasImage && hasText && hasAudio ? 'card-unified-content--triple' : '',
+    hasImage && !hasText ? 'card-unified-content--image-primary' : '',
+    !hasImage && hasText ? 'card-unified-content--text-primary' : '',
+    !hasImage && !hasText && hasAudio ? 'card-unified-content--audio-only' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const handleImageClick = (event: React.MouseEvent) => {
+    if (!showFront || !card.customImage || !onOpenImageModal) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onOpenImageModal(card.customImage, visibleLabel || 'صورة البطاقة');
+  };
 
   return (
     <div
@@ -67,50 +111,67 @@ export const MemoryCard: React.FC<MemoryCardProps> = ({
               : ''
           }`}
         >
-          {card.type === 'image' ? (
-            <div className="card-image-content">
-              {card.customImage ? (
-                <img src={card.customImage} alt={visibleLabel || card.itemId} className="w-full h-full object-contain p-2 drop-shadow-md" />
-              ) : (
-                <ItemIllustration id={card.itemId} className="" />
-              )}
-              {card.audioUrl && (
-                <button
-                  type="button"
-                  className={`card-audio-button card-audio-button--overlay ${isPlayingAudio ? 'is-playing' : ''}`}
-                  aria-label="تشغيل صوت البطاقة"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    playCardAudio();
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 3V7l-4 3H4Z" /><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11" /></svg>
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="card-word-content">
-              {card.customImage && (
-                <img src={card.customImage} alt={visibleLabel || card.content} className="card-word-thumb" />
-              )}
-              {visibleLabel && <span className="card-word-label">{visibleLabel}</span>}
-              {card.audioUrl && (
-                <button
-                  type="button"
-                  className={`card-audio-button ${!visibleLabel && !card.customImage ? 'card-audio-button--solo' : ''} ${isPlayingAudio ? 'is-playing' : ''}`}
-                  aria-label="تشغيل صوت البطاقة"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    playCardAudio();
-                  }}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4 3V7l-4 3H4Z" /><path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11" /></svg>
-                </button>
-              )}
-            </div>
-          )}
+          <div className={contentLayoutClasses}>
+            {hasImage && (
+              <div
+                className={`card-image-frame ${hasCustomImage && showFront ? 'card-image-frame--clickable' : ''}`}
+                onClick={hasCustomImage && showFront ? handleImageClick : undefined}
+                role={hasCustomImage && showFront ? 'button' : undefined}
+                aria-label={hasCustomImage && showFront ? 'تكبير الصورة' : undefined}
+                title={hasCustomImage && showFront ? 'انقر لتكبير الصورة' : undefined}
+              >
+                {hasCustomImage ? (
+                  <>
+                    <img
+                      src={card.customImage}
+                      alt={visibleLabel || 'صورة البطاقة'}
+                      className="card-image-img"
+                      draggable={false}
+                    />
+                    {showFront && (
+                      <span className="card-image-zoom-badge" aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                          <polyline points="15 3 21 3 21 9" />
+                          <polyline points="9 21 3 21 3 15" />
+                          <line x1="21" y1="3" x2="14" y2="10" />
+                          <line x1="3" y1="21" x2="10" y2="14" />
+                        </svg>
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <ItemIllustration id={card.itemId} className="" />
+                )}
+              </div>
+            )}
+
+            {(hasText || hasAudio) && (
+              <div className={`card-meta-group ${hasImage && hasText && hasAudio ? 'card-meta-group--inline' : ''}`}>
+                {hasText && (
+                  <span className={`card-word-label ${textLengthClass}`}>
+                    {visibleLabel}
+                  </span>
+                )}
+                {hasAudio && (
+                  <button
+                    type="button"
+                    className={`card-audio-button ${!hasImage && !hasText ? 'card-audio-button--solo' : ''} ${hasImage && hasText ? 'card-audio-button--compact' : ''} ${isPlayingAudio ? 'is-playing' : ''}`}
+                    aria-label="تشغيل صوت البطاقة"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      playCardAudio();
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 10v4h3l4 3V7l-4 3H4Z" />
+                      <path d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Matched check mark */}
           {card.isMatched && (

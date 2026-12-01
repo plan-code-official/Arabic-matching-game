@@ -1366,8 +1366,10 @@ body {
   display: none;
 }
 
-/* Word card content inside front */
-.card-word-content {
+/* Unified Card Front Content (supports 1, 2, or all 3 properties: image + text + audio) */
+.card-unified-content {
+  --card-img-w: 112px;
+  --card-img-h: 96px;
   width: 100%;
   height: 100%;
   display: flex;
@@ -1375,62 +1377,185 @@ body {
   justify-content: center;
   align-items: center;
   text-align: center;
-  padding: 8px;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.7);
-  /* Slightly more opaque for better contrast */
+  padding: 6px;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.74);
   border-radius: 12px;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
-.card-word-label {
-  font-size: clamp(2rem, 6vw, 3rem);
-  /* Much bigger text */
-  font-weight: 900;
-  color: #0f172a;
-  line-height: 1.1;
-  width: 100%;
-  /* take full width */
-  word-wrap: break-word;
-  /* ensure long words break */
-  text-shadow: 1px 1px 2px rgba(255, 255, 255, 0.9);
+.card-unified-content--image-primary:not(.card-unified-content--has-audio) {
+  background: transparent;
+  padding: 4px;
 }
 
-.card-word-hint {
-  font-size: 0.8rem;
-  font-weight: 800;
-  color: rgba(15, 23, 42, 0.8);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  background: rgba(255, 255, 255, 0.6);
-  padding: 4px 12px;
-  border-radius: 12px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+/* Slightly tighter fixed image frame when text is also displayed so all 3 properties fit nicely */
+.card-unified-content--has-image.card-unified-content--has-text {
+  --card-img-w: 96px;
+  --card-img-h: 72px;
+  gap: 5px;
+  padding: 5px 6px;
 }
 
-/* Image card content */
-.card-image-content {
+.card-unified-content--image-primary.card-unified-content--has-audio {
+  --card-img-w: 106px;
+  --card-img-h: 82px;
+  gap: 5px;
+}
+
+/* Hard mode (24 cards = 6x4 desktop, 4x6 mobile) locked image sizes */
+.cards-fit-grid.hard-mode .card-unified-content {
+  --card-img-w: 84px;
+  --card-img-h: 72px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.cards-fit-grid.hard-mode .card-unified-content--has-image.card-unified-content--has-text {
+  --card-img-w: 72px;
+  --card-img-h: 54px;
+}
+
+/* Strictly locked image container — image can never be larger or smaller than this frame */
+.card-image-frame {
   position: relative;
-  width: 100%;
-  height: 100%;
+  width: var(--card-img-w);
+  height: var(--card-img-h);
+  min-width: var(--card-img-w);
+  max-width: var(--card-img-w);
+  min-height: var(--card-img-h);
+  max-height: var(--card-img-h);
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1.5px solid rgba(14, 165, 233, 0.28);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  padding: 4px;
+  box-sizing: border-box;
 }
 
-.card-word-thumb {
-  max-width: 72%;
-  max-height: 55%;
-  object-fit: contain;
+.card-image-frame--clickable {
+  cursor: zoom-in;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
-.card-image-content svg,
-.card-image-content img {
+.card-image-frame--clickable:hover {
+  transform: scale(1.03);
+  border-color: rgba(14, 165, 233, 0.7);
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.25);
+}
+
+/* Allow clicking revealed images to open the modal even during preview / matched / turn lock */
+.memory-card-slot.disabled-card .memory-card-inner.flipped .card-image-frame--clickable {
+  pointer-events: auto;
+  cursor: zoom-in;
+}
+
+.card-image-frame img,
+.card-image-frame svg {
   width: 100%;
   height: 100%;
+  min-width: 100%;
+  min-height: 100%;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  display: block;
+}
+
+.card-image-zoom-badge {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.68);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.card-image-zoom-badge svg {
+  width: 11px;
+  height: 11px;
+  min-width: 11px;
+  min-height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card-meta-group {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.card-meta-group--inline {
+  flex-direction: row;
+  gap: 6px;
+  padding-inline: 2px;
+}
+
+.card-word-label {
+  font-size: clamp(1.5rem, 4.2vw, 2.5rem);
+  font-weight: 900;
+  color: #0f172a;
+  line-height: 1.15;
+  width: 100%;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  text-shadow: 1px 1px 2px rgba(255, 255, 255, 0.9);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.card-word-label--medium {
+  font-size: clamp(1.2rem, 3vw, 1.85rem);
+  line-height: 1.18;
+}
+
+.card-word-label--long {
+  font-size: clamp(0.95rem, 2.2vw, 1.35rem);
+  line-height: 1.22;
+}
+
+/* Text sizing when paired with an image (2- or 3-property card) */
+.card-unified-content--has-image .card-word-label {
+  font-size: clamp(1.05rem, 2.2vw, 1.55rem);
+  line-height: 1.15;
+  -webkit-line-clamp: 2;
+}
+
+.card-unified-content--has-image .card-word-label--medium {
+  font-size: clamp(0.92rem, 1.85vw, 1.3rem);
+}
+
+.card-unified-content--has-image .card-word-label--long {
+  font-size: clamp(0.8rem, 1.5vw, 1.08rem);
+}
+
+.card-meta-group--inline .card-word-label {
+  width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* Hover effect on clickable cards */
@@ -3050,21 +3175,69 @@ body {
     /* 24 cards = 4 cols x 6 rows on mobile */
   }
 
-  .card-word-content {
-    width: 98%;
-    height: 98%;
+  .card-unified-content {
+    --card-img-w: 62px;
+    --card-img-h: 58px;
+    width: 100%;
+    height: 100%;
     padding: 4px;
-    gap: 4px;
+    gap: 3px;
+  }
+
+  .card-unified-content--has-image.card-unified-content--has-text {
+    --card-img-w: 52px;
+    --card-img-h: 42px;
+    padding: 3px 4px;
+    gap: 3px;
+  }
+
+  .card-unified-content--image-primary.card-unified-content--has-audio {
+    --card-img-w: 56px;
+    --card-img-h: 48px;
+  }
+
+  .cards-fit-grid.hard-mode .card-unified-content {
+    --card-img-w: 44px;
+    --card-img-h: 36px;
+  }
+
+  .cards-fit-grid.hard-mode .card-unified-content--has-image.card-unified-content--has-text {
+    --card-img-w: 38px;
+    --card-img-h: 30px;
+  }
+
+  .card-image-frame {
+    padding: 2px;
+    border-radius: 7px;
+  }
+
+  .card-image-zoom-badge {
+    width: 14px;
+    height: 14px;
+    bottom: 2px;
+    right: 2px;
+  }
+
+  .card-image-zoom-badge svg {
+    width: 9px;
+    height: 9px;
+    min-width: 9px;
+    min-height: 9px;
   }
 
   .card-word-label {
-    font-size: clamp(1.4rem, 6.5vw, 2.8rem);
-    line-height: 1;
+    font-size: clamp(1.15rem, 5.2vw, 2rem);
+    line-height: 1.08;
   }
 
-  .card-word-hint {
-    font-size: 0.75rem;
-    padding: 2px 6px;
+  .card-unified-content--has-image .card-word-label {
+    font-size: clamp(0.82rem, 3.2vw, 1.1rem);
+    line-height: 1.08;
+  }
+
+  .card-unified-content--has-image .card-word-label--medium,
+  .card-unified-content--has-image .card-word-label--long {
+    font-size: clamp(0.72rem, 2.7vw, 0.95rem);
   }
 }
 
@@ -3354,24 +3527,29 @@ body {
     bottom: -18px;
   }
 
-  .card-word-content {
+  .card-unified-content {
+    --card-img-w: 50px;
+    --card-img-h: 46px;
     width: 100%;
     height: 100%;
     padding: 2px;
-    gap: 0px;
+    gap: 2px;
     border-radius: 8px;
   }
 
-  .card-word-label {
-    font-size: clamp(1.2rem, 5vw, 1.8rem);
-    text-shadow: none;
-    line-height: 1;
+  .card-unified-content--has-image.card-unified-content--has-text {
+    --card-img-w: 44px;
+    --card-img-h: 36px;
   }
 
-  .card-word-hint {
-    font-size: 0.65rem;
-    padding: 1px 4px;
-    letter-spacing: 0;
+  .card-word-label {
+    font-size: clamp(1rem, 4.4vw, 1.5rem);
+    text-shadow: none;
+    line-height: 1.05;
+  }
+
+  .card-unified-content--has-image .card-word-label {
+    font-size: clamp(0.74rem, 3vw, 0.95rem);
   }
 }
 
@@ -3549,9 +3727,10 @@ body {
   z-index: 5;
   width: 32px;
   height: 32px;
+  flex: 0 0 auto;
   display: grid;
   place-items: center;
-  margin: 8px auto 0;
+  margin: 0;
   border: 0;
   border-radius: 50%;
   color: #fff;
@@ -3562,11 +3741,14 @@ body {
   transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
-.card-audio-button--overlay {
-  position: absolute;
-  bottom: 6px;
-  left: 6px;
-  margin: 0;
+.card-audio-button--compact {
+  width: 26px;
+  height: 26px;
+}
+
+.card-audio-button--compact svg {
+  width: 14px;
+  height: 14px;
 }
 
 .card-audio-button--solo {
@@ -3594,6 +3776,132 @@ body {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+@media (max-width: 640px) {
+  .card-audio-button {
+    width: 24px;
+    height: 24px;
+  }
+
+  .card-audio-button svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .card-audio-button--compact {
+    width: 20px;
+    height: 20px;
+  }
+
+  .card-audio-button--compact svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  .card-audio-button--solo {
+    width: 36px;
+    height: 36px;
+  }
+
+  .card-audio-button--solo svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* ── Card Image Lightbox Modal ──────────────────────────────────────────── */
+.card-image-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(4, 14, 28, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  cursor: pointer;
+  animation: cardImageModalFadeIn 0.2s ease-out;
+}
+
+.card-image-modal-content {
+  position: relative;
+  max-width: 92vw;
+  max-height: 88vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  animation: cardImageModalPop 0.24s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.card-image-modal-img {
+  max-width: 88vw;
+  max-height: 82vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.96);
+  padding: 10px;
+  border: 2.5px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+}
+
+.card-image-modal-close {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #ef4444;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.card-image-modal-close:hover {
+  background: #dc2626;
+  transform: scale(1.1);
+}
+
+@keyframes cardImageModalFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cardImageModalPop {
+  from { opacity: 0; transform: scale(0.88); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (max-height: 560px) {
+  .card-unified-content {
+    --card-img-w: 64px;
+    --card-img-h: 52px;
+    padding: 3px;
+    gap: 3px;
+  }
+
+  .card-unified-content--has-image.card-unified-content--has-text {
+    --card-img-w: 54px;
+    --card-img-h: 40px;
+  }
+
+  .card-unified-content--has-image .card-word-label {
+    font-size: clamp(0.76rem, 2.6vh, 1.05rem);
+  }
 }
 
 .answer-feedback-card {

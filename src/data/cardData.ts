@@ -202,35 +202,37 @@ export function generateDeckFromApi(
     const qImage = normalizeMediaUrl(item.imageUrl) || undefined;
     const qAudio = normalizeMediaUrl(item.audioUrl);
 
-    const optionText = normalizeText(firstOption?.text) || normalizeText(item.correctAnswer) || qText;
+    const rawOptionText = normalizeText(firstOption?.text);
     const optionImage = normalizeMediaUrl(firstOption?.imageUrl) || undefined;
     const optionAudio = normalizeMediaUrl(firstOption?.audioUrl);
+    const optionAnswerText = rawOptionText || normalizeText(item.correctAnswer) || qText;
+    const optionDisplayText = rawOptionText || (!optionImage && !optionAudio ? optionAnswerText : '');
 
     if (matchMode === 'image-word') {
-      // Card 1: Question card (uses question's image/text and question's audioUrl)
+      // Card 1: Question card (supports any combination of image, text, and audioUrl)
       const card1IsImage = Boolean(qImage) || BUILTIN_ILLUSTRATION_IDS.has(qText);
       deck.push({
         uniqueId: `${qId}-img`,
         pairId: qId,
         type: card1IsImage ? 'image' : 'word',
         itemId: qText,
-        content: optionText,
-        displayText: qText,
+        content: optionAnswerText,
+        displayText: BUILTIN_ILLUSTRATION_IDS.has(qText) && !qImage ? '' : qText,
         isFlipped: false,
         isMatched: false,
         customImage: qImage,
         audioUrl: qAudio
       });
 
-      // Card 2: Option card (uses option's text/image and option's audioUrl — never uses question hint)
-      const card2IsImageOnly = Boolean(optionImage) && !normalizeText(firstOption?.text);
+      // Card 2: Option card (supports any combination of text, image, and audioUrl — never uses question hint)
+      const card2IsImage = Boolean(optionImage) && !optionDisplayText;
       deck.push({
         uniqueId: `${qId}-word`,
         pairId: qId,
-        type: card2IsImageOnly ? 'image' : 'word',
-        itemId: optionText,
-        content: optionText,
-        displayText: optionText,
+        type: card2IsImage ? 'image' : 'word',
+        itemId: optionAnswerText,
+        content: optionAnswerText,
+        displayText: optionDisplayText,
         isFlipped: false,
         isMatched: false,
         customImage: optionImage,
@@ -244,7 +246,7 @@ export function generateDeckFromApi(
         pairId: qId,
         type: 'image',
         itemId: qText,
-        content: optionText,
+        content: optionAnswerText,
         displayText: qText,
         isFlipped: false,
         isMatched: false,
@@ -255,9 +257,9 @@ export function generateDeckFromApi(
         uniqueId: `${qId}-img2`,
         pairId: qId,
         type: 'image',
-        itemId: optionText,
-        content: optionText,
-        displayText: optionText,
+        itemId: optionAnswerText,
+        content: optionAnswerText,
+        displayText: optionDisplayText,
         isFlipped: false,
         isMatched: false,
         customImage: optionImage || sharedImage,
